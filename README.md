@@ -1,2 +1,2 @@
-# Fault Around Project Using Locality 
-It's a research project for finding fault around for page fault
+# Fault Around Project XV6 Using Locality 
+Research and Experimental evaluation of Fault-Around & Page replacement policies in XV6
