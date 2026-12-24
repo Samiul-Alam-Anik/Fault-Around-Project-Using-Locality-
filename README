@@ -1,51 +1,154 @@
-NOTE: we have stopped maintaining the x86 version of xv6, and switched
-our efforts to the RISC-V version
-(https://github.com/mit-pdos/xv6-riscv.git)
+# Fault-Around in xv6
 
-xv6 is a re-implementation of Dennis Ritchie's and Ken Thompson's Unix
-Version 6 (v6).  xv6 loosely follows the structure and style of v6,
-but is implemented for a modern x86-based multiprocessor using ANSI C.
+**An experimental study of fault-around paging policies and page-replacement algorithms in xv6.**
 
-ACKNOWLEDGMENTS
+This project extends the MIT xv6 x86 operating system with demand paging and fault-around mechanisms, then evaluates different paging policies and page-replacement strategies through controlled workloads.
 
-xv6 is inspired by John Lions's Commentary on UNIX 6th Edition (Peer
-to Peer Communications; ISBN: 1-57398-013-7; 1st edition (June 14,
-2000)). See also https://pdos.csail.mit.edu/6.828/, which
-provides pointers to on-line resources for v6.
+## Project Overview
 
-xv6 borrows code from the following sources:
-    JOS (asm.h, elf.h, mmu.h, bootasm.S, ide.c, console.c, and others)
-    Plan 9 (entryother.S, mp.h, mp.c, lapic.c)
-    FreeBSD (ioapic.c)
-    NetBSD (console.c)
+A page fault occurs when a process accesses a virtual memory page that is not currently mapped into its address space.
 
-The following people have made contributions: Russ Cox (context switching,
-locking), Cliff Frey (MP), Xiao Yu (MP), Nickolai Zeldovich, and Austin
-Clements.
+Traditional demand paging allocates the required page when a fault occurs. Fault-around paging goes further by mapping additional nearby pages based on expected memory-access patterns.
 
-We are also grateful for the bug reports and patches contributed by Silas
-Boyd-Wickizer, Anton Burtsev, Cody Cutler, Mike CAT, Tej Chajed, eyalz800,
-Nelson Elhage, Saar Ettinger, Alice Ferrazzi, Nathaniel Filardo, Peter
-Froehlich, Yakir Goaron,Shivam Handa, Bryan Henry, Jim Huang, Alexander
-Kapshuk, Anders Kaseorg, kehao95, Wolfgang Keller, Eddie Kohler, Austin
-Liew, Imbar Marinescu, Yandong Mao, Matan Shabtay, Hitoshi Mitake, Carmi
-Merimovich, Mark Morrissey, mtasm, Joel Nider, Greg Price, Ayan Shafqat,
-Eldar Sehayek, Yongming Shen, Cam Tenny, tyfkda, Rafael Ubal, Warren
-Toomey, Stephen Tu, Pablo Ventura, Xi Wang, Keiichi Watanabe, Nicolas
-Wolovick, wxdao, Grant Wu, Jindong Zhang, Icenowy Zheng, and Zou Chang Wei.
+The objective of this project is to investigate whether intelligent prefetching can reduce page faults while avoiding unnecessary memory allocation.
 
-The code in the files that constitute xv6 is
-Copyright 2006-2018 Frans Kaashoek, Robert Morris, and Russ Cox.
+The project also evaluates several page-replacement algorithms using deterministic user-space simulations running inside xv6/QEMU.
 
-ERROR REPORTS
+## Technologies Used
 
-We don't process error reports (see note on top of this file).
+- C
+- xv6 (MIT xv6-public, x86)
+- QEMU
+- Make
+- Python (experiment automation and result analysis)
 
-BUILDING AND RUNNING XV6
+## Part 1: Fault-Around Paging
 
-To build xv6 on an x86 ELF machine (like Linux or FreeBSD), run
-"make". On non-x86 or non-ELF machines (like OS X, even on x86), you
-will need to install a cross-compiler gcc suite capable of producing
-x86 ELF binaries (see https://pdos.csail.mit.edu/6.828/).
-Then run "make TOOLPREFIX=i386-jos-elf-". Now install the QEMU PC
-simulator and run "make qemu".
+Four paging policies were implemented and evaluated:
+
+Policy Description :
+
+Baseline -Maps only the page that caused the fault. 
+Fixed2  -Maps the faulting page and one additional forward page. 
+Fixed4  -Maps the faulting page and three additional forward pages. 
+Adaptive -Dynamically adjusts the prefetch window based on sequential access patterns, including forward and backward access. 
+
+The adaptive policy uses accessed-bit information to detect memory-access patterns and adjusts its prefetching behavior accordingly.
+
+### Workloads
+
+The paging policies were evaluated using five core workloads:
+
+- Sequential access
+- Backward access
+- Sparse access
+- Random access
+- Mixed access
+
+### Fault-Around Experimental Results
+
+| Policy    | Page Faults | Pages Mapped | Useful Prefetches | Unused Prefetches |
+
+| Baseline  | 408         |       —      |         —         |         —         |
+| Fixed2    | 315         |      512     |        93         |        104        |
+| Fixed4    | 255         |      657     |        153        |        249        |
+| Adaptive  | 153         |      417     |        255        |         9         |
+
+The adaptive policy reduced page faults from 408 to 153, representing a **62.5% reduction** compared with the baseline across the reported core workload suite.
+
+It also achieved 255 useful prefetches with only 9 unused prefetches.
+
+The reported mean provisional score for the adaptive policy was 48.85.
+
+## Part 2: Page-Replacement Algorithm Evaluation
+
+The second part evaluates five page-replacement strategies through deterministic user-space simulators running inside xv6/QEMU.
+
+The algorithms evaluated were:
+
+- FIFO (First-In, First-Out)
+- 2Q
+- ARC (Adaptive Replacement Cache)
+- S3-FIFO
+- LFU-Aging
+
+### Experimental Results
+
+| Algorithm | Reported Page Misses |
+
+|   FIFO    |        902           |
+|    2Q     |        770           |
+|   ARC     |        783           |
+|  S3-FIFO  |        829           |
+| LFU-Aging |        848           |
+
+Among the evaluated algorithms, **2Q achieved the lowest aggregate number of page misses**, reducing misses by approximately 14.63% compared with FIFO.
+
+**Note:** These page-replacement experiments use user-space simulations. They do not implement kernel-level page eviction or swap management in xv6.
+
+## Adaptive Policy Ablation Study
+
+An ablation study was conducted to investigate the contribution of individual components of the adaptive fault-around policy.
+
+| Configuration              | Page Faults | Unused Prefetches |
+
+| Without sequence detection |     315     |       104         |
+| Without window shrinking   |     136     |       150         |
+| Without window expansion   |     267     |        4          |
+| Without backward detection |     250     |        3          |
+| Without Accessed-bit check |     152     |        9          |
+
+These experiments help examine how individual adaptive mechanisms affect page-fault reduction and prefetch efficiency.
+
+## Build and Run
+
+The project uses the x86 version of MIT xv6-public.
+
+Build the baseline configuration:
+
+bash
+make FAULT_POLICY=baseline qemu-nox
+
+
+The available paging-policy configurations are:
+
+bash
+make FAULT_POLICY=baseline qemu-nox
+make FAULT_POLICY=fixed2 qemu-nox
+make FAULT_POLICY=fixed4 qemu-nox
+make FAULT_POLICY=adaptive qemu-nox
+
+
+Run the experiment automation script:
+
+bash
+python3 tools/run_experiments.py
+
+
+The experiments use QEMU to run the xv6 environment.
+
+## Project Scope and Limitations
+
+- The fault-around policies are implemented in the xv6 memory-management path.
+- The page-replacement algorithms are evaluated using user-space simulators.
+- The provisional scoring mechanism is experimental.
+- Results are based on the reported workload suite and should not be interpreted as universal performance guarantees.
+- Kernel-level page eviction and swap management are outside the implemented scope.
+
+## Acknowledgments
+
+This project is based on **MIT's xv6-public**, an educational reimplementation of Unix Version 6.
+
+Original source repository:
+
+https://github.com/mit-pdos/xv6-public
+
+The original xv6 source code includes contributions and acknowledgments from its developers and contributors. Its original copyright and attribution notices are retained in the source files.
+
+## Course Information
+
+COURSE: CSE-323 — Operating Systems Design  
+SEMESTER: Fall 2026  
+INSTRUCTOR: Md. Salman Shamil sir 
+
+For detailed methodology, experimental analysis, and additional implementation information, see the project report included in this repository.
