@@ -2,6 +2,7 @@ OBJS = \
 	bio.o\
 	console.o\
 	exec.o\
+	fault.o\
 	file.o\
 	fs.o\
 	ide.o\
@@ -77,6 +78,7 @@ LD = $(TOOLPREFIX)ld
 OBJCOPY = $(TOOLPREFIX)objcopy
 OBJDUMP = $(TOOLPREFIX)objdump
 CFLAGS = -fno-pic -static -fno-builtin -fno-strict-aliasing -O2 -Wall -MD -ggdb -m32 -Werror -fno-omit-frame-pointer
+CFLAGS += -Wno-error=array-bounds -Wno-error=infinite-recursion
 CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 ASFLAGS = -m32 -gdwarf-2 -Wa,-divide
 # FreeBSD ld wants ``elf_i386_fbsd''
@@ -89,6 +91,32 @@ endif
 ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
 endif
+
+FAULT_POLICY ?= baseline
+FAULT_ABLATION ?= none
+ifeq ($(FAULT_POLICY),baseline)
+FAULT_POLICY_ID = 0
+else ifeq ($(FAULT_POLICY),fixed2)
+FAULT_POLICY_ID = 1
+else ifeq ($(FAULT_POLICY),fixed4)
+FAULT_POLICY_ID = 2
+else ifeq ($(FAULT_POLICY),adaptive)
+FAULT_POLICY_ID = 3
+else ifeq ($(FAULT_POLICY),bidirectional)
+FAULT_POLICY_ID = 4
+else
+$(error Unknown FAULT_POLICY '$(FAULT_POLICY)')
+endif
+ifeq ($(FAULT_ABLATION),none)
+FAULT_ABLATION_ID = 0
+else ifeq ($(FAULT_ABLATION),fixed2)
+FAULT_ABLATION_ID = 1
+else ifeq ($(FAULT_ABLATION),no_prefetch)
+FAULT_ABLATION_ID = 2
+else
+$(error Unknown FAULT_ABLATION '$(FAULT_ABLATION)')
+endif
+CFLAGS += -DFAULT_POLICY=$(FAULT_POLICY_ID) -DFAULT_ABLATION=$(FAULT_ABLATION_ID)
 
 xv6.img: bootblock kernel
 	dd if=/dev/zero of=xv6.img count=10000
@@ -168,6 +196,7 @@ mkfs: mkfs.c fs.h
 UPROGS=\
 	_cat\
 	_echo\
+	_faulttest\
 	_forktest\
 	_grep\
 	_init\
@@ -175,6 +204,7 @@ UPROGS=\
 	_ln\
 	_ls\
 	_mkdir\
+	_repltest\
 	_rm\
 	_sh\
 	_stressfs\

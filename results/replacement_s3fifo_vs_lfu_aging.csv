@@ -1,0 +1,9 @@
+workload,frames,accesses,s3fifo_baseline_misses,lfu_aging_misses,miss_reduction_percent,winner,s3_small_frames,s3_main_capacity,s3_ghost_limit,s3_counter_max,lfu_aging_interval,lfu_counter_rule,lfu_counter_cap,tie_break,run_mode
+scan,16,256,256,256,0.00,tie,2,14,16,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+hotset_scan,16,256,78,72,7.69,LFU-Aging,2,14,16,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+classic_loop,16,128,14,8,42.86,LFU-Aging,2,14,16,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+belady_classic_3f,3,12,9,10,-11.11,S3-FIFO,1,2,3,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+belady_classic_4f,4,12,9,8,11.11,LFU-Aging,1,3,4,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+locality_80_20,16,256,85,102,-20.00,S3-FIFO,2,14,16,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+cyclic_17_pages,16,136,122,136,-11.48,S3-FIFO,2,14,16,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation
+random_64_pages,16,256,256,256,0.00,tie,2,14,16,3,16 references,halve resident counts,255,FIFO insertion order,headless xv6 user-space simulation

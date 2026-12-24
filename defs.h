@@ -1,6 +1,7 @@
 struct buf;
 struct context;
 struct file;
+struct faultstats;
 struct inode;
 struct pipe;
 struct proc;
@@ -9,6 +10,7 @@ struct spinlock;
 struct sleeplock;
 struct stat;
 struct superblock;
+struct trapframe;
 
 // bio.c
 void            binit(void);
@@ -68,6 +70,12 @@ char*           kalloc(void);
 void            kfree(char*);
 void            kinit1(void*, void*);
 void            kinit2(void*, void*);
+void            faultstats_page_fault(void);
+void            faultstats_disk_read(void);
+void            faultstats_record_mapping(uint, uint);
+void            faultstats_alloc_failure(void);
+void            faultstats_reset(void);
+void            faultstats_snapshot(struct faultstats*);
 
 // kbd.c
 void            kbdintr(void);
@@ -107,6 +115,7 @@ int             cpuid(void);
 void            exit(void);
 int             fork(void);
 int             growproc(int);
+void            fault_policy_reset(struct proc*);
 int             kill(int);
 struct cpu*     mycpu(void);
 struct proc*    myproc();
@@ -184,6 +193,9 @@ pde_t*          copyuvm(pde_t*, uint);
 void            switchuvm(struct proc*);
 void            switchkvm(void);
 int             copyout(pde_t*, uint, void*, uint);
+int             ensureuvm(pde_t*, uint, uint, uint);
+int             mapfaultuvm(pde_t*, uint, uint, uint, uint, uint*, uint*);
+int             handle_page_fault(struct trapframe*);
 void            clearpteu(pde_t *pgdir, char *uva);
 
 // number of elements in fixed-size array

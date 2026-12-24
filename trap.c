@@ -25,7 +25,6 @@ tvinit(void)
 
   initlock(&tickslock, "time");
 }
-
 void
 idtinit(void)
 {
@@ -79,6 +78,11 @@ trap(struct trapframe *tf)
     break;
 
   //PAGEBREAK: 13
+  case T_PGFLT:
+    faultstats_page_fault();
+    if((tf->cs & 3) == DPL_USER && handle_page_fault(tf) == 0)
+      break;
+    // fall through
   default:
     if(myproc() == 0 || (tf->cs&3) == 0){
       // In kernel, it must be our mistake.

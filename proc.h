@@ -37,6 +37,10 @@ enum procstate { UNUSED, EMBRYO, SLEEPING, RUNNABLE, RUNNING, ZOMBIE };
 // Per-process state
 struct proc {
   uint sz;                     // Size of process memory (bytes)
+  uint fault_last_page;        // Last page fault handled by adaptive policy
+  uint fault_last_span;        // Pages mapped from the last fault
+  int fault_direction;         // Direction of sequential access, if known
+  int fault_seq_streak;        // Consecutive sequential fault count
   pde_t* pgdir;                // Page table
   char *kstack;                // Bottom of kernel stack for this process
   enum procstate state;        // Process state

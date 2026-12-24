@@ -1,0 +1,67 @@
+Dependencies: make, GCC/binutils with 32-bit support, QEMU i386, Python 3,
+and pexpect (Ubuntu: sudo apt install build-essential qemu-system-x86
+python3-pexpect).
+
+Build: make clean && make FAULT_POLICY=baseline xv6.img fs.img
+Run interactively: make FAULT_POLICY=baseline qemu-nox
+Select: FAULT_POLICY=baseline, fixed2, fixed4, adaptive, or bidirectional.
+Run make clean before rebuilding after changing the policy.
+Run experiments: python3 tools/fault_around.py run
+Optional: --policies baseline adaptive --pages 64 --weights
+faults=0.5,disk_reads=0.1,pages_mapped=0.4,ticks=0.0
+
+The runner rebuilds and boots each policy, runs training and held-out
+workloads, performs ablations of the training-selected candidate, and saves
+measurements to results/fault_around.csv. Scores are relative to baseline:
+100 / weighted mean(candidate metric / baseline metric); baseline scores 100,
+and higher is better. If both baseline and candidate are zero for a metric,
+its ratio is 1; if only the baseline is zero, the ratio is candidate + 1.
+Weights are normalized to sum to 1. Defaults penalize faults, IDE reads, and mapped pages
+(memory-use proxy). Timer ticks are measured but excluded by default because
+xv6's timer is coarse. These test-local counters measure lazy user mappings;
+eager ELF/stack mappings are not included. This is a configurable project
+metric, not an official course formula.
+The disk workload reads README into an untouched lazy heap page to verify IDE
+read counting and kernel writes into user buffers.
+
+Policies: baseline maps only the fault page; fixed2 maps it plus the next
+page; fixed4 maps it plus the next three; adaptive learns forward/reverse
+sequential access and grows its lookahead from one to three pages; bidirectional
+maps one neighbor on each side. Extra mappings reduce later faults only when
+accesses have locality, and can waste memory for sparse or random access.
+
+AI logging is manual: save the full prompt and response in text files, then
+run python3 tools/fault_around.py log-ai --prompt-file prompt.txt --response-file response.txt --policy adaptive. Records append to
+results/ai_usage.jsonl and include matching results from the CSV when present.
+
+Replacement-policy comparison: run `repltest` in xv6 (or use a headless QEMU
+shell with `make clean && make FAULT_POLICY=baseline xv6.img fs.img`, then
+`make qemu-nox` and enter `repltest` at the xv6 prompt, to compare FIFO and 2Q
+on deterministic scan, repeated-loop, classic Belady, 80/20 locality, cyclic,
+and random page-reference traces. Most traces use 16 frames; the classic
+Belady trace also uses 3 and 4 frames. 2Q uses an A1in FIFO (one quarter of
+the frame count, minimum one), an Am LRU queue, and a 16-entry A1out ghost
+queue; only a hit in A1out promotes a page to Am. It reports page misses and
+2Q's relative miss reduction. The measured output is saved in
+results/replacement_2q.csv. This is a user-space replacement-policy simulation,
+not kernel page replacement: the current xv6 fault-around experiment does not
+evict pages or use swap, so its fault-around counters are not directly
+comparable to 2Q.
+
+The same traces also compare 2Q against S3-FIFO, with 2Q as the baseline; the
+results are saved separately in results/replacement_2q_vs_s3fifo.csv. This
+S3-FIFO configuration uses a small FIFO of about 10% of the frames (rounded
+up), a FIFO main queue with the remaining frames, a ghost queue of up to one
+cache capacity, and a saturating 2-bit frequency counter.
+
+The same traces compare S3-FIFO against LFU-Aging in
+results/replacement_s3fifo_vs_lfu_aging.csv. LFU-Aging increments a resident
+page's frequency on hits (new pages start at one, saturating at 255), halves
+all resident frequencies every 16 references, and evicts the
+lowest-frequency page; ties use FIFO insertion order.
+
+The same traces also compare LFU-Aging against ARC, treating LFU-Aging as the
+baseline; results are saved in results/replacement_lfu_aging_vs_arc.csv. ARC
+uses the T1/T2 resident lists and B1/B2 ghost lists, with target p starting at
+zero and adapting on ghost hits using the corresponding B1/B2 size ratio
+(minimum adjustment one).

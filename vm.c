@@ -248,6 +248,108 @@ allocuvm(pde_t *pgdir, uint oldsz, uint newsz)
   return newsz;
 }
 
+// Map a bounded window around a valid user fault. Existing mappings are left
+// untouched. If allocation or page-table creation fails, undo this window.
+int
+mapfaultuvm(pde_t *pgdir, uint sz, uint va, uint before, uint after,
+            uint *mapped, uint *around)
+{
+  struct faultpage {
+    uint va;
+    char *mem;
+  } pages[8];
+  uint target, first, last, maxpage, addr;
+  pte_t *pte;
+  int n, i, j, target_missing;
+
+  if(sz == 0 || va >= sz || va >= KERNBASE ||
+     before + after + 1 > NELEM(pages))
+    return -1;
+
+  target = PGROUNDDOWN(va);
+  maxpage = PGROUNDDOWN(sz - 1);
+  first = target >= before * PGSIZE ? target - before * PGSIZE : 0;
+  last = target;
+  if(after <= (maxpage - target) / PGSIZE)
+    last = target + after * PGSIZE;
+  else
+    last = maxpage;
+
+  n = 0;
+  target_missing = 0;
+  for(addr = first; ; addr += PGSIZE){
+    pte = walkpgdir(pgdir, (char*)addr, 0);
+    if(pte == 0 || (*pte & PTE_P) == 0){
+      if(n >= NELEM(pages))
+        return -1;
+      pages[n].va = addr;
+      pages[n].mem = 0;
+      n++;
+      if(addr == target)
+        target_missing = 1;
+    }
+    if(addr == last)
+      break;
+  }
+  if(!target_missing)
+    return -1;
+
+  for(i = 0; i < n; i++){
+    if((pages[i].mem = kalloc()) == 0){
+      for(j = 0; j < i; j++)
+        kfree(pages[j].mem);
+      return -1;
+    }
+    memset(pages[i].mem, 0, PGSIZE);
+  }
+
+  for(i = 0; i < n; i++){
+    if(mappages(pgdir, (char*)pages[i].va, PGSIZE,
+                V2P(pages[i].mem), PTE_W|PTE_U) < 0){
+      for(j = 0; j < i; j++){
+        pte = walkpgdir(pgdir, (char*)pages[j].va, 0);
+        if(pte && (*pte & PTE_P)){
+          *pte = 0;
+          kfree(pages[j].mem);
+        }
+      }
+      for(j = i; j < n; j++)
+        kfree(pages[j].mem);
+      return -1;
+    }
+  }
+
+  *mapped = n;
+  *around = n - 1;
+  return 0;
+}
+
+// Make a user range safe for kernel code that accesses it directly.
+int
+ensureuvm(pde_t *pgdir, uint sz, uint va, uint len)
+{
+  uint end, addr, mapped, around;
+  pte_t *pte;
+
+  if(len == 0)
+    return 0;
+  if(va >= sz || len > sz - va)
+    return -1;
+  end = va + len;
+  for(addr = PGROUNDDOWN(va); addr < end; addr += PGSIZE){
+    if(mapfaultuvm(pgdir, sz, addr, 0, 0, &mapped, &around) == 0){
+      faultstats_record_mapping(mapped, around);
+      continue;
+    }
+    // An already-present page needs no work; mapfaultuvm rejects that case.
+    if((pte = walkpgdir(pgdir, (char*)addr, 0)) != 0 &&
+       (*pte & PTE_P) != 0 && (*pte & PTE_U) != 0)
+      continue;
+    return -1;
+  }
+  return 0;
+}
+
 // Deallocate user pages to bring the process size from oldsz to
 // newsz.  oldsz and newsz need not be page-aligned, nor does newsz
 // need to be less than oldsz.  oldsz can be larger than the actual
@@ -323,10 +425,9 @@ copyuvm(pde_t *pgdir, uint sz)
   if((d = setupkvm()) == 0)
     return 0;
   for(i = 0; i < sz; i += PGSIZE){
-    if((pte = walkpgdir(pgdir, (void *) i, 0)) == 0)
-      panic("copyuvm: pte should exist");
-    if(!(*pte & PTE_P))
-      panic("copyuvm: page not present");
+    if((pte = walkpgdir(pgdir, (void *) i, 0)) == 0 ||
+       !(*pte & PTE_P))
+      continue;
     pa = PTE_ADDR(*pte);
     flags = PTE_FLAGS(*pte);
     if((mem = kalloc()) == 0)
@@ -352,7 +453,7 @@ uva2ka(pde_t *pgdir, char *uva)
   pte_t *pte;
 
   pte = walkpgdir(pgdir, uva, 0);
-  if((*pte & PTE_P) == 0)
+  if(pte == 0 || (*pte & PTE_P) == 0)
     return 0;
   if((*pte & PTE_U) == 0)
     return 0;

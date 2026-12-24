@@ -6,6 +6,7 @@
 #include "memlayout.h"
 #include "mmu.h"
 #include "proc.h"
+#include "faultstats.h"
 
 int
 sys_fork(void)
@@ -88,4 +89,23 @@ sys_uptime(void)
   xticks = ticks;
   release(&tickslock);
   return xticks;
+}
+
+int
+sys_getfaultstats(void)
+{
+  struct faultstats stats;
+  char *user_stats;
+
+  if(argptr(0, &user_stats, sizeof(stats)) < 0)
+    return -1;
+  faultstats_snapshot(&stats);
+  return copyout(myproc()->pgdir, (uint)user_stats, &stats, sizeof(stats));
+}
+
+int
+sys_resetfaultstats(void)
+{
+  faultstats_reset();
+  return 0;
 }

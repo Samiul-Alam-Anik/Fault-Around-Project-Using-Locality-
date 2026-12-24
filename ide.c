@@ -95,6 +95,7 @@ idestart(struct buf *b)
     outb(0x1f7, write_cmd);
     outsl(0x1f0, b->data, BSIZE/4);
   } else {
+    faultstats_disk_read();
     outb(0x1f7, read_cmd);
   }
 }

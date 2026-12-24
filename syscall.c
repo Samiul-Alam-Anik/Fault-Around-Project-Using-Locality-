@@ -63,7 +63,10 @@ argptr(int n, char **pp, int size)
  
   if(argint(n, &i) < 0)
     return -1;
-  if(size < 0 || (uint)i >= curproc->sz || (uint)i+size > curproc->sz)
+  if(size < 0 || (uint)i >= curproc->sz ||
+     (uint)size > curproc->sz - (uint)i)
+    return -1;
+  if(ensureuvm(curproc->pgdir, curproc->sz, (uint)i, (uint)size) < 0)
     return -1;
   *pp = (char*)i;
   return 0;
@@ -90,6 +93,7 @@ extern int sys_exit(void);
 extern int sys_fork(void);
 extern int sys_fstat(void);
 extern int sys_getpid(void);
+extern int sys_getfaultstats(void);
 extern int sys_kill(void);
 extern int sys_link(void);
 extern int sys_mkdir(void);
@@ -103,6 +107,7 @@ extern int sys_unlink(void);
 extern int sys_wait(void);
 extern int sys_write(void);
 extern int sys_uptime(void);
+extern int sys_resetfaultstats(void);
 
 static int (*syscalls[])(void) = {
 [SYS_fork]    sys_fork,
@@ -126,6 +131,8 @@ static int (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_getfaultstats] sys_getfaultstats,
+[SYS_resetfaultstats] sys_resetfaultstats,
 };
 
 void

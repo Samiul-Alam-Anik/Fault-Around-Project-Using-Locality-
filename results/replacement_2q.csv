@@ -1,0 +1,9 @@
+workload,frames,accesses,fifo_page_misses,twoq_page_misses,miss_reduction_percent,winner,run_mode
+scan,16,256,256,256,0.00,tie,headless xv6 user-space simulation
+hotset_scan,16,256,96,80,16.67,2Q,headless xv6 user-space simulation
+classic_loop,16,128,8,12,-50.00,FIFO,headless xv6 user-space simulation
+belady_classic_3f,3,12,9,10,-11.11,FIFO,headless xv6 user-space simulation
+belady_classic_4f,4,12,10,10,0.00,tie,headless xv6 user-space simulation
+locality_80_20,16,256,131,93,29.01,2Q,headless xv6 user-space simulation
+cyclic_17_pages,16,136,136,53,61.03,2Q,headless xv6 user-space simulation
+random_64_pages,16,256,256,256,0.00,tie,headless xv6 user-space simulation

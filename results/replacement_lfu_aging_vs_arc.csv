@@ -1,0 +1,9 @@
+workload,frames,accesses,lfu_aging_baseline_misses,arc_misses,miss_reduction_percent,winner,lfu_aging_interval,lfu_counter_rule,arc_adaptation,run_mode
+scan,16,256,256,256,0.00,tie,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+hotset_scan,16,256,72,72,0.00,tie,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+classic_loop,16,128,8,8,0.00,tie,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+belady_classic_3f,3,12,10,7,30.00,ARC,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+belady_classic_4f,4,12,8,7,12.50,ARC,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+locality_80_20,16,256,102,71,30.39,ARC,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+cyclic_17_pages,16,136,136,106,22.06,ARC,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
+random_64_pages,16,256,256,256,0.00,tie,16 references,halve resident counts,B1/B2 ghost ratio adjusts target p by at least 1,headless xv6 user-space simulation
